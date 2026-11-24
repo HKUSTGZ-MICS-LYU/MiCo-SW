@@ -4,6 +4,7 @@ build_*
 *.o
 *.map
 *.elf
+*.elf.bncfu_config
 *.asm
 
 model.bin
