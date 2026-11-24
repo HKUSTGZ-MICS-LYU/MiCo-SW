@@ -21,6 +21,10 @@
 #include "mico_nn.h"
 #include "mico_quant.h"
 
+#if defined(MICO_BNCFU_Q8_OVERRIDE) || (defined(BNCFU_INT8_MATMUL) && BNCFU_INT8_MATMUL)
+#error "Full LLM raw-weight loader does not support packed Q8; use the perf-est fixture driver"
+#endif
+
 #include "llama2_config.h"
 
 #if defined(USE_KIVI_KV) && defined(USE_INT8_KV)
@@ -488,10 +492,12 @@ void memory_map_weights(
     if(shared_weights){
         w->wcls.scale = *(float*)ptr;
         ptr += sizeof(float);
+        #ifndef LLAMA_BENCH_LAZY_INIT
         for(int i = 0; i < p->vocab_size * p->dim; i++){
             int8_t v = ((int8_t*)w->wcls.data)[i];
             w->token_embedding_table[i] = v * w->wcls.scale;
         }
+        #endif
     }
     #endif
 
@@ -658,7 +664,7 @@ float* forward(Transformer* transformer, int token, int pos) {
     long forward_start = MiCo_time();
     // forward all the layers
     for(unsigned long long l = 0; l < p->n_layers; l++) {
-        #ifdef RISCV_VEXII
+        #if defined(RISCV_VEXII) && !defined(LLAMA_BENCH_QUIET)
         printf("Processing Layer %d/%d\n", (int)l+1, (int)p->n_layers);
         #endif
         rmsnorm(s->xb, x, w->rms_att_weight + l*dim, dim);
@@ -883,7 +889,7 @@ float* forward(Transformer* transformer, int token, int pos) {
     rmsnorm(x, x, w->rms_final_weight, dim);
     // classifier into logits
 
-    #ifdef RISCV_VEXII
+    #if defined(RISCV_VEXII) && !defined(LLAMA_BENCH_QUIET)
     printf("Processing Final Classifier\n");
     #endif
 
@@ -895,7 +901,7 @@ float* forward(Transformer* transformer, int token, int pos) {
     fmatmul(s->logits, x, &wcls, p->dim, p->vocab_size);
     #endif
     long forward_end = MiCo_time();
-    #ifdef RISCV_VEXII
+    #if defined(RISCV_VEXII) && !defined(LLAMA_BENCH_QUIET)
     printf("Forward Time: %ld \n", (forward_end - forward_start));
     printf("Final Classifier Time: %ld \n", (forward_end - final_output_start));
     printf("QMatMul Time: %ld \n", QMATMUL_TIMER);

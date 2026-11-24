@@ -84,6 +84,8 @@ typedef struct {
     qtype *ops[OP_COUNT];
 } QScheme;
 
+#include "llama2_q8_fixture_verify.h"
+
 typedef struct {
     unsigned long long total;
     unsigned long long qmatmul;
@@ -741,6 +743,10 @@ static Profile profile_matmul_uncached(int n, int d, qtype wq, qtype aq) {
         .scale = 0.02f,
         .wq = safe_wq
     };
+#if BNCFU_INT8_MATMUL
+    if (safe_wq == 8 && safe_aq == 8)
+        weight.data = (qbyte *)llama_q8_fixture_lookup(n, d)->data;
+#endif
     MiCo_reset_profilers();
     unsigned long long start = profile_time();
     for (int r = 0; r < PROFILE_REPEATS; r++) {
@@ -932,6 +938,9 @@ int main(void) {
     load_model_meta(&cfg, &qscheme);
     printf("MODEL_CONFIG dim=%d hidden_dim=%d n_layers=%d n_heads=%d n_kv_heads=%d vocab_size=%d seq_len=%d\n",
            cfg.dim, cfg.hidden_dim, cfg.n_layers, cfg.n_heads, cfg.n_kv_heads, cfg.vocab_size, cfg.seq_len);
+#if LLAMA_Q8_FIXTURE_VERIFY
+    llama_q8_preflight(&cfg, &qscheme);
+#endif
 
     int prefill_tokens = PREFILL_LEN;
     if (prefill_tokens > cfg.seq_len) {

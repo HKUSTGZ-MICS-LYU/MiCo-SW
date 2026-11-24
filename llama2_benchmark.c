@@ -21,6 +21,10 @@
 #include "mico_nn.h"
 #include "mico_quant.h"
 
+#if defined(MICO_BNCFU_Q8_OVERRIDE) || (defined(BNCFU_INT8_MATMUL) && BNCFU_INT8_MATMUL)
+#error "Full LLM raw-weight loader does not support packed Q8; use the perf-est fixture driver"
+#endif
+
 #include "llama2_config.h"
 
 #ifndef CONTEXT_LEN
