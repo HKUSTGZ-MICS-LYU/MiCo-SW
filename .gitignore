@@ -9,3 +9,8 @@ build_*
 
 model.bin
 model.h
+
+# Rebuild from the parent repository's examples/needle_* generators.
+/tests/data/cq_golden.h
+/tests/data/needle_tiny*.cact
+/tests/data/needle_tiny*_golden.h
